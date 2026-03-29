@@ -130,7 +130,7 @@ const isCollapsed = (element: HTMLElement) => {
  * @param element {HTMLElement} Element to search
  * @returns {HTMLElement | null} First block element
  */
-const findBlock = (element: HTMLElement): HTMLElement | null => {
+export const findBlock = (element: HTMLElement): HTMLElement | null => {
 	if (isBlock(element)) {
 		return element;
 	}
@@ -151,7 +151,7 @@ const findBlock = (element: HTMLElement): HTMLElement | null => {
  * @param element {HTMLElement} Element to search
  * @returns {HTMLElement | null} Last block element
  */
-const findLastBlock = (element: HTMLElement): HTMLElement | null => {
+export const findLastBlock = (element: HTMLElement): HTMLElement | null => {
 	if (isCollapsed(element) && isBlock(element)) return element;
 
 	let block = null;
@@ -181,7 +181,7 @@ const isBlock = (element: HTMLElement) => {
  * @param node {HTMLElement} Element to start searching
  * @returns {HTMLElement | null} Scrollable parent element
  */
-const getScrollParent = (node: HTMLElement): HTMLElement | null => {
+export const getScrollParent = (node: HTMLElement): HTMLElement | null => {
 	if (node == null) return null;
 
 	if (node.scrollHeight > node.clientHeight) {

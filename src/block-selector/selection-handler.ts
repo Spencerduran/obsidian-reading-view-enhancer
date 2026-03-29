@@ -1,8 +1,11 @@
 import ReadingViewEnhancer from "src/main";
-import { BLOCK_ATTR, COLLAPSE_INDICATORS, SELECTED_BLOCK } from "../constants";
+import { BLOCK_ATTR, COLLAPSE_INDICATORS, MARKDOWN_PREVIEW_VIEW, SELECTED_BLOCK } from "../constants";
 import {
+	findBlock,
+	findLastBlock,
 	findNextBlock,
 	findPreviousBlock,
+	getScrollParent,
 	isBottomInView,
 	isTopInView,
 	scrollBottomIntoView,
@@ -24,6 +27,8 @@ export default class SelectionHandler {
 	deselectKeys: string[];
 	startX: number;
 	startY: number;
+	private pendingG: boolean;
+	private pendingGTimer: ReturnType<typeof setTimeout> | null;
 
 	constructor(plugin: ReadingViewEnhancer) {
 		this.plugin = plugin;
@@ -32,6 +37,8 @@ export default class SelectionHandler {
 		this.prevBlockKeys = plugin.settings.prevBlockKeys.split(" ");
 		this.toggleCollapseKeys = plugin.settings.toggleCollapseKeys.split(" ");
 		this.deselectKeys = plugin.settings.deselectKeys.split(" ");
+		this.pendingG = false;
+		this.pendingGTimer = null;
 	}
 
 	isSelected(block: HTMLElement) {
@@ -132,6 +139,50 @@ export default class SelectionHandler {
 
 		const block = e.target as HTMLElement;
 
+		// gg — jump to first block
+		if (e.key === "g" && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+			e.preventDefault();
+			if (this.pendingG) {
+				clearTimeout(this.pendingGTimer!);
+				this.pendingG = false;
+				this.jumpToFirst(block);
+			} else {
+				this.pendingG = true;
+				this.pendingGTimer = setTimeout(() => {
+					this.pendingG = false;
+				}, 500);
+			}
+			return;
+		}
+
+		// G — jump to last block
+		if (e.key === "G" && !e.ctrlKey && !e.altKey) {
+			e.preventDefault();
+			this.jumpToLast(block);
+			return;
+		}
+
+		// Ctrl+f — scroll full page down
+		if (e.ctrlKey && e.key === "f") {
+			e.preventDefault();
+			this.scrollPageDown(block);
+			return;
+		}
+
+		// Ctrl+u — scroll half page up
+		if (e.ctrlKey && e.key === "u") {
+			e.preventDefault();
+			this.scrollHalfUp(block);
+			return;
+		}
+
+		// Ctrl+d — scroll half page down
+		if (e.ctrlKey && e.key === "d") {
+			e.preventDefault();
+			this.scrollHalfDown(block);
+			return;
+		}
+
 		if (this.pressed(this.nextBlockKeys, e)) {
 			e.preventDefault();
 			this.selectNextBlockOrScroll(block);
@@ -176,6 +227,58 @@ export default class SelectionHandler {
 			const prev = findPreviousBlock(block);
 			if (prev) this.select(prev as HTMLElement);
 		}
+	}
+
+	/**
+	 * Jump to the first block in the reading view.
+	 *
+	 * @param block {HTMLElement} Current block element (used to find the container)
+	 */
+	private jumpToFirst(block: HTMLElement) {
+		const container = block.closest(
+			`.${MARKDOWN_PREVIEW_VIEW}`
+		) as HTMLElement | null;
+		if (!container) return;
+		const first = findBlock(container);
+		if (first) this.select(first);
+	}
+
+	/**
+	 * Jump to the last block in the reading view.
+	 *
+	 * @param block {HTMLElement} Current block element (used to find the container)
+	 */
+	private jumpToLast(block: HTMLElement) {
+		const container = block.closest(
+			`.${MARKDOWN_PREVIEW_VIEW}`
+		) as HTMLElement | null;
+		if (!container) return;
+		const last = findLastBlock(container);
+		if (last) this.select(last);
+	}
+
+	/** Scroll one full viewport down. */
+	private scrollPageDown(block: HTMLElement) {
+		const scrollable = getScrollParent(block);
+		scrollable?.scrollBy({ behavior: "auto", top: scrollable.clientHeight });
+	}
+
+	/** Scroll half a viewport up. */
+	private scrollHalfUp(block: HTMLElement) {
+		const scrollable = getScrollParent(block);
+		scrollable?.scrollBy({
+			behavior: "auto",
+			top: -scrollable.clientHeight / 2,
+		});
+	}
+
+	/** Scroll half a viewport down. */
+	private scrollHalfDown(block: HTMLElement) {
+		const scrollable = getScrollParent(block);
+		scrollable?.scrollBy({
+			behavior: "auto",
+			top: scrollable.clientHeight / 2,
+		});
 	}
 
 	/**
